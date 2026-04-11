@@ -1,0 +1,13 @@
+name: Update repository major tag on semver tag push
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  update-major-tag:
+    uses: ./.github/workflows/update-major-tag.yml
