@@ -1,0 +1,70 @@
+name: Update major tag
+
+on:
+  workflow_call:
+    inputs:
+      git_user_name:
+        description: Git author name used when moving the major tag
+        required: false
+        default: github-actions[bot]
+        type: string
+      git_user_email:
+        description: Git author email used when moving the major tag
+        required: false
+        default: github-actions[bot]@users.noreply.github.com
+        type: string
+    outputs:
+      is_semver:
+        description: Whether the triggering ref matched strict semantic versioning
+        value: ${{ jobs.move-major-tag.outputs.is_semver }}
+      major_tag:
+        description: Major tag derived from the triggering semantic version tag
+        value: ${{ jobs.move-major-tag.outputs.major_tag }}
+
+permissions:
+  contents: write
+
+jobs:
+  move-major-tag:
+    runs-on: ubuntu-latest
+    outputs:
+      is_semver: ${{ steps.semver.outputs.is_semver }}
+      major_tag: ${{ steps.semver.outputs.major }}
+    steps:
+      - name: Validate semantic version tag and compute major tag
+        id: semver
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          echo "Pushed tag: $TAG"
+          if [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "is_semver=true" >> "$GITHUB_OUTPUT"
+            echo "major=v${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not a strict semver tag (vX.Y.Z). Skipping."
+            echo "is_semver=false" >> "$GITHUB_OUTPUT"
+            echo "major=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out full history and tags
+        if: steps.semver.outputs.is_semver == 'true'
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Configure git identity for tagging
+        if: steps.semver.outputs.is_semver == 'true'
+        run: |
+          git config user.name "${{ inputs.git_user_name }}"
+          git config user.email "${{ inputs.git_user_email }}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Move major tag to this commit
+        if: steps.semver.outputs.is_semver == 'true'
+        env:
+          MAJOR: ${{ steps.semver.outputs.major }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          git tag -fa "$MAJOR" -m "Update $MAJOR to point to $TAG" "$SHA"
+          git push origin "refs/tags/$MAJOR" --force
