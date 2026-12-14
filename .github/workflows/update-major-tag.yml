@@ -54,9 +54,12 @@ jobs:
 
       - name: Configure git identity for tagging
         if: steps.semver.outputs.is_semver == 'true'
+        env:
+          TAG_AUTHOR: ${{ inputs.git_user_name }}
+          TAG_EMAIL: ${{ inputs.git_user_email }}
         run: |
-          git config user.name "${{ inputs.git_user_name }}"
-          git config user.email "${{ inputs.git_user_email }}"
+          git config user.name "$TAG_AUTHOR"
+          git config user.email "$TAG_EMAIL"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Move major tag to this commit
